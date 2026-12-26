@@ -898,7 +898,7 @@ class QuestMixin:
 
                 textImg = Image.fromarray(parseScreen[y:y+h, x:x+w])
                 textChunk = []
-                for line in ocr.ocrRead(textImg):
+                for line in ocr.ocrRead(textImg, bgr=True):
                     textChunk.append(self.convertCyrillic(line[1][0].strip().lower()))
                 textChunk = ' '.join(textChunk).strip()
                 if textChunk:
@@ -1279,7 +1279,7 @@ class QuestMixin:
                     x, y, w, h = panel["bbox"]
                     textImg = Image.fromarray(parseScreen[y:y+h, x:x+w])
                     textChunk = []
-                    for line in ocr.ocrRead(textImg):
+                    for line in ocr.ocrRead(textImg, bgr=True):
                         textChunk.append(self.convertCyrillic(line[1][0].strip().lower()))
                     textChunk = ' '.join(textChunk).strip()
                     brownItems.append({
@@ -1611,7 +1611,7 @@ class QuestMixin:
                     if rowKey in seen:
                         continue
                     seen.add(rowKey)
-                    lines = [self.convertCyrillic(line[1][0].strip().lower()) for line in ocr.ocrRead(Image.fromarray(panelPixels))]
+                    lines = [self.convertCyrillic(line[1][0].strip().lower()) for line in ocr.ocrRead(Image.fromarray(panelPixels), bgr=True)]
                     text = ' '.join(lines)
                     status = panel["status"]
                     if re.search(r"\bcomplete(?:d)?\b", text, re.IGNORECASE):
@@ -1645,7 +1645,7 @@ class QuestMixin:
                 x, y, w, h = panel["bbox"]
                 textImg = Image.fromarray(screen[y:y+h, x:x+w])
                 textChunk = []
-                for line in ocr.ocrRead(textImg):
+                for line in ocr.ocrRead(textImg, bgr=True):
                     textChunk.append(self.convertCyrillic(line[1][0].strip().lower()))
                 completionText = ' '.join(textChunk)
                 textChunk = ''.join(textChunk)
@@ -1723,7 +1723,7 @@ class QuestMixin:
                 textImg = Image.fromarray(screen[y:y+h, x:x+w])
                 textParts = [
                     self.convertCyrillic(line[1][0].strip().lower())
-                    for line in ocr.ocrRead(textImg)
+                    for line in ocr.ocrRead(textImg, bgr=True)
                 ]
                 completionText = ' '.join(textParts)
                 textChunk = ''.join(textParts)

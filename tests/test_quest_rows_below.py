@@ -30,8 +30,9 @@ def box(top):
 
 
 def fakeOcr(offsets, view=VIEW):
-    def read(image):
+    def read(image, *, bgr=False):
         pixels = np.array(image)
+        assert bgr == (pixels.ndim == 3 and pixels.shape[2] == 3)
         if pixels.shape[0] == view + len(FLOOR):
             offset = next(o for o in offsets if np.array_equal(pixels, np.array(screenAt(o, view))))
             top = TITLE - offset
