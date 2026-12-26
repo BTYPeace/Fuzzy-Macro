@@ -1,4 +1,8 @@
+import importlib.util
 import json
+from pathlib import Path
+import sys
+from types import ModuleType
 from unittest import mock
 
 import pytest
@@ -76,6 +80,61 @@ def profiles(tmp_path, monkeypatch):
     monkeypatch.setattr(settingsManager, "getProfilesDir", lambda: str(tmp_path))
     monkeypatch.setattr(settingsManager, "_macro_profile_store", None)
     return tmp_path
+
+
+@pytest.mark.parametrize("import_settings, shape, stored, filename, fallback", [
+    (False, "pineskirt", "pineskirt", "PineSkirt.py", False),
+    (True, "pineskirt", "pineskirt", "PineSkirt.py", False),
+    (True, "PineSkirt", "PineSkirt", "PineSkirt.py", False),
+    (True, "pine_dupe_v12", "pine_dupe", "pine_dupe.py", False),
+    (False, "e_lol", "e_lol", "e_lol.py", False),
+    (True, "not-installed", "auryn", "auryn.py", False),
+    (False, "not-installed", "not-installed", "e_lol.py", True),
+])
+def test_gather_pattern_filename_after_reload(profiles, monkeypatch, import_settings, shape, stored, filename, fallback):
+    project = Path(settingsManager.getProjectRoot())
+    patterns = profiles / "settings" / "patterns"
+    monkeypatch.setattr(settingsManager, "getPatternsDir", lambda: str(patterns))
+    settingsManager.ensureDefaultPatterns()
+    defaults = profiles / "settings" / "defaults" / "patterns"
+    defaults.mkdir(parents=True)
+    (defaults / "e_lol.py").write_bytes((patterns / "e_lol.py").read_bytes())
+
+    keyboard_module = ModuleType("modules.controls.keyboard")
+    keyboard_module.keyboard = mock.Mock()
+    spec = importlib.util.spec_from_file_location("gather_session_test", project / "src/modules/gather_session.py")
+    gather = importlib.util.module_from_spec(spec)
+    with mock.patch.dict(sys.modules, {keyboard_module.__name__: keyboard_module}):
+        spec.loader.exec_module(gather)
+    # Record the real file the runner reads without compiling or executing its movement code.
+    monkeypatch.setattr(gather, "compile", lambda source, path, mode: Path(path), raising=False)
+    monkeypatch.setattr(gather, "exec", lambda path, ns: ns.update(opened=path), raising=False)
+
+    monkeypatch.setattr(settingsManager, "CURRENT_PROFILE_FILE", str(profiles / "current_profile.txt"))
+    monkeypatch.setattr(settingsManager, "profileName", "roundtrip")
+    settingsManager.initializeMacroProfile("roundtrip")
+    field = settingsManager.loadSettings()["fields"][0]
+    assert field == "pine tree"
+    settingsManager.saveGatherEntry(0, field, {**settingsManager.loadGatherEntry(0), "shape": shape})
+    if import_settings:
+        exported = settingsManager.exportFieldSettings(field, 0)
+        assert json.loads(exported)["settings"]["shape"] == shape
+        result = settingsManager.importFieldSettings(field, exported, 0)
+        assert result["success"]
+        assert result["missing_patterns"] == (["'not-installed' → 'auryn'"] if shape == "not-installed" else [])
+
+    monkeypatch.setattr(settingsManager, "_macro_profile_store", None)
+    profile = settingsManager.loadMacroProfile("roundtrip")
+    assert not profile["errors"]
+    entry = gather.gather_entries(profile["profile_settings"], profile["fields"], field)[0][1]
+    assert entry["shape"] == stored
+    alerts = []
+    runner = gather.GatherPatternRunner(profiles, entry["shape"], lambda name, error: alerts.append(name))
+    namespace = {}
+    assert runner.run_cycle(namespace) == ("e_lol" if fallback else stored)
+    assert namespace["opened"] == (defaults if fallback else patterns) / filename
+    assert alerts == ([shape] if fallback else [])
+    assert keyboard_module.keyboard.releaseMovement.call_count == int(fallback)
 
 
 def import_profile(**sections):
