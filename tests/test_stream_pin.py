@@ -47,7 +47,8 @@ def test_only_the_delivered_stream_announcement_can_replace_a_pin(monkeypatch, r
     pins = StreamPin()
     stream = SimpleNamespace(videoActive=False, publicURL="https://example.invalid", streamURL=LINK,
                              cfToken=object(), retryStreamURLSync=lambda: None, isCloudflaredInstalled=lambda: True)
-    stream.start = lambda resolution: SimpleNamespace(token=stream.cfToken)
+    stream.configure = lambda settings: None
+    stream.start = lambda: SimpleNamespace(token=stream.cfToken)
     scope = dict(logModule=log, logger=logger, stream=stream, pin_requests=pins, discordMessageQueue=messages,
                  STREAM_URL_WAIT_SECONDS=60, terminal=terminal,
                  Thread=lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args)),
